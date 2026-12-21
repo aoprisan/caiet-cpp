@@ -348,6 +348,7 @@ button.link{background:none; border:0; padding:0; color:var(--accent); font-weig
 #pRes li.bad{background:var(--err-bg); color:var(--err)}
 #pRes li.win{background:var(--accent); color:var(--accent-fg)}
 #pRes li.win a{color:inherit}
+#pRes li.scor{background:var(--cur-bg); color:var(--ink)}
 #pRes small{display:block; font-weight:400; color:var(--ink); margin-top:2px}
 #pRes .cmp{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; margin:6px 0}
 :is(#pRes,.pex) pre{margin:2px 0 0; padding:6px 8px; background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:4px;
@@ -391,6 +392,11 @@ button.link{background:none; border:0; padding:0; color:var(--accent); font-weig
 .pex .pexp,.pex .pbtn{grid-column:1/-1}
 .pex .pbtn{justify-self:start}
 .pex .pexp p{margin:0}
+.psol{margin-top:18px; border:1px solid var(--line); border-radius:6px; padding:8px 12px}
+.psol summary{cursor:pointer; font-weight:700; color:var(--accent)}
+.psol[open] summary{margin-bottom:8px}
+.psol pre{margin:8px 0; padding:8px 10px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:4px;
+  font:400 14px/20px var(--mono); white-space:pre; overflow:auto}
 
 /* Phone-only parts; the media query below (and MOBILE in src/ui.ts) turns them on. */
 .tabs,.keys,.mob{display:none}
