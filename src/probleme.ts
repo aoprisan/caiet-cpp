@@ -6,12 +6,15 @@ export interface Exemplu { in: string; out: string; ex?: string }
 export interface Problema {
   id: number; slug: string; nume: string; sub: number; dif: number; fis?: string; autor?: string; sursa?: string;
   cerinta: string; intrare: string; iesire: string; restrictii: string; ex: Exemplu[]; sect?: [title: string, text: string][];
+  /** Olympiad training problems (src/olimpiada.ts): not on pbinfo, with hidden tests (inputs; the answers come from
+   * running the solution) and a worked solution (explanation and program). */
+  olimp?: boolean; teste?: string[]; sol?: { text: string; code: string };
 }
 export interface Culegere { sursa: string; extras: string; probleme: Problema[] }
 
-export const CAPITOLE = ['Operatori și expresii', 'Structura de decizie', 'Structuri repetitive'];
+export const CAPITOLE = ['Operatori și expresii', 'Structura de decizie', 'Structuri repetitive', 'Olimpiadă, clasa a VII-a'];
 export const DIFICULTATI = ['ușoară', 'medie', 'dificilă', 'concurs'];
-export const url = (p: Problema) => 'https://www.pbinfo.ro/probleme/' + p.id + '/' + p.slug;
+export const url = (p: Problema) => p.olimp ? '' : 'https://www.pbinfo.ro/probleme/' + p.id + '/' + p.slug;
 
 const INTMAX = 2147483647, LLMAX = 9223372036854775807n;
 const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
@@ -57,18 +60,29 @@ export function matches(p: Problema, q: string): boolean {
 /** Outputs are equal when they have the same words and numbers, whatever the spaces and line breaks (like pbinfo). */
 export const same = (got: string, want: string) => got.trim().split(/\s+/).join(' ') === want.trim().split(/\s+/).join(' ');
 
-export interface Rezultat { ok: boolean; out: string; want: string; err?: CppError }
-/** Runs the program on every example. A compile error throws, since it is the same for all of them. */
-export function verifica(src: string, p: Problema): Rezultat[] {
+export interface Rezultat { ok: boolean; out: string; want: string; err?: CppError; ascuns?: boolean; in: string }
+const raspunsuri = new WeakMap<Problema, Exemplu[]>();
+/** An olympiad problem's hidden tests with their answers: what its solution prints (tests check it against brute force). */
+export function ascunse(p: Problema): Exemplu[] {
+  if (!p.sol || !p.teste) return [];
+  let r = raspunsuri.get(p);
+  if (!r) { const prog = compile(p.sol.code); raspunsuri.set(p, r = p.teste.map(i => ({ in: i, out: prog.run(i).out }))) }
+  return r;
+}
+/** Runs the program on every example (and, with `toate`, on the hidden tests too). A compile error throws, since it is the same for all of them. */
+export function verifica(src: string, p: Problema, toate = false): Rezultat[] {
   const prog = compile(src);
-  return p.ex.map(e => {
-    try { const out = prog.run(e.in).out; return { ok: same(out, e.out), out, want: e.out } }
+  return [...p.ex, ...(toate ? ascunse(p) : [])].map((e, i) => {
+    const ascuns = i >= p.ex.length || undefined;
+    try { const out = prog.run(e.in).out; return { ok: same(out, e.out), out, want: e.out, ascuns, in: e.in } }
     catch (x) {
       if (!(x instanceof CppError)) throw x;
-      return { ok: false, out: x.out || '', want: e.out, err: x };
+      return { ok: false, out: x.out || '', want: e.out, err: x, ascuns, in: e.in };
     }
   });
 }
+/** Olympiad score: 100 points shared by all the tests, examples included, rounded down. */
+export const punctaj = (rs: Rezultat[]) => Math.floor(100 * rs.filter(r => r.ok).length / rs.length);
 
 /** The program as it should be sent to pbinfo.ro. When the problem reads from files, two lines in main make
  * cin and cout the files (they hide the keyboard and screen ones), so the rest of the program stays the same. */

@@ -8,6 +8,7 @@ A browser playground for a small C++ subset, aimed at Romanian 7th graders: `int
 - A machine view: the processor, the memory, the address/data/control buses, the keyboard and the screen, with each value travelling between them as the program runs
 - A plain-language explanation of the current line
 - 273 practice problems from [pbinfo.ro](https://www.pbinfo.ro/) (class 9, language basics) with search and filters; a program can be checked on each problem's examples
+- 11 olympiad-style training problems for class 7 (two requirements chosen by C, like the Romanian informatics olympiad), each with hidden tests, a score out of 100 and a worked solution
 - Installable as an app (PWA) and works offline after the first visit
 
 Written in TypeScript, compiled with plain `tsc` (no bundler, no runtime dependencies). Needs Node 22+.
@@ -38,5 +39,7 @@ The deployed site is `index.html`, `manifest.webmanifest`, `sw.js`, `css/`, `dis
 `probleme/probleme.json` is generated from a pbinfo export (a JSON file with a `probleme` array):
 
     node tools/probleme.mjs path/to/export.json
+
+The olympiad problems live in `src/olimpiada.ts`: statement, examples, hidden test inputs (`teste`; the expected answers come from running the solution) and the solution (`sol`: explanation and program). They are original training problems in the olympiad's format, not official olympiad statements. `tests/olimpiada.ts` has a brute-force answer for each, written a different way, and the tests check that the examples and hidden tests agree with it and that every solution scores 100.
 
 Problems whose examples need decimals, characters or numbers beyond `int` are hidden by default ("Doar cele care merg aici").

@@ -6,7 +6,8 @@ import { DEMOS, INTREBARI, memorie } from './intro.js';
 import { MASINI, masina, type Cadru, type Masina } from './masina.js';
 import { schimbare, spune, type Schimbare } from './stiva.js';
 import { LECTII, html } from './lectii.js';
-import { CAPITOLE, DIFICULTATI, blocuri, matches, note, pentruPbinfo, url, verifica, type Culegere, type Problema, type Rezultat } from './probleme.js';
+import { CAPITOLE, DIFICULTATI, blocuri, matches, note, pentruPbinfo, punctaj, url, verifica, type Culegere, type Problema, type Rezultat } from './probleme.js';
+import { OLIMPIADA } from './olimpiada.js';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const code = $<HTMLTextAreaElement>('code'), inp = $<HTMLTextAreaElement>('inp'), gutter = $('gutter'), outEl = $('out');
@@ -725,8 +726,9 @@ $('lOpen').addEventListener('click', () => {
 });
 lectie(lec, 0, false);
 
-// ---- Problems from pbinfo (probleme/probleme.json, built by tools/probleme.mjs): list, statement, check on the examples.
-let probs: Problema[] = [], sel: Problema | undefined;
+// ---- Problems from pbinfo (probleme/probleme.json, built by tools/probleme.mjs) and the olympiad ones (src/olimpiada.ts,
+// with hidden tests, a score and a solution): list, statement, check on the examples.
+let probs: Problema[] = OLIMPIADA, sel: Problema | undefined;
 const notes = new Map<Problema, ReturnType<typeof note>>();
 const probsEl = $('probs'), pUl = $('pUl'), pView = $('pView'), pRes = $('pRes'), pCount = $('pCount'), pSent = $('pSent');
 const pQ = $<HTMLInputElement>('pQ'), pSub = $<HTMLSelectElement>('pSub'), pDif = $<HTMLSelectElement>('pDif'), pOk = $<HTMLInputElement>('pOk');
@@ -764,7 +766,7 @@ function list() {
     const li = el('li'), b = el('button'), name = el('b', '', p.nume);
     b.type = 'button'; b.dataset.id = String(p.id); if (p === sel) b.className = 'on';
     if (noteOf(p).stop) b.classList.add('stop');
-    const meta = el('small', '', DIFICULTATI[p.dif] + ' · ' + CAPITOLE[p.sub].toLowerCase());
+    const c = CAPITOLE[p.sub], meta = el('small', '', DIFICULTATI[p.dif] + ' · ' + c[0].toLowerCase() + c.slice(1));
     const left = el('span'); left.append(name, meta);
     b.append(left);
     if (solved.has(p.id)) { const ok = el('span', 'ok', '✓'); ok.title = 'Rezolvată'; b.append(ok) }
@@ -776,8 +778,9 @@ function list() {
  * `here` = it sits beside the editor while the problem is being solved (no "solve" button, no authors). */
 function statement(into: HTMLElement, p: Problema, here: boolean) {
   const h = el('h3', '', p.nume), meta = el('p', 'pmeta', here ? '' : CAPITOLE[p.sub] + ' · dificultate ' + DIFICULTATI[p.dif] + ' · ');
-  const a = el('a', '', 'problema #' + p.id + ' pe pbinfo.ro'); a.href = url(p); a.target = '_blank'; a.rel = 'noopener';
-  meta.append(a); into.append(h, meta);
+  if (p.olimp) meta.append('problemă de antrenament, cu ' + (p.teste?.length || 0) + ' teste ascunse și soluție');
+  else { const a = el('a', '', 'problema #' + p.id + ' pe pbinfo.ro'); a.href = url(p); a.target = '_blank'; a.rel = 'noopener'; meta.append(a) }
+  into.append(h, meta);
   const n = noteOf(p);
   for (const t of n.text) if (!here || n.stop) into.append(el('p', n.stop && t === n.text[0] ? 'pwarn stop' : 'pwarn', t));
   if (!here) {
@@ -798,6 +801,11 @@ function statement(into: HTMLElement, p: Problema, here: boolean) {
     box.append(use); into.append(box);
   });
   for (const [t, s] of p.sect || []) if (t) part(t, s);
+  if (p.olimp) {
+    into.append(el('h4', '', 'Punctajul'));
+    prose(into, 'Ca la olimpiadă, „Verifică” rulează programul pe exemple și pe ' + (p.teste?.length || 0) + ' teste ascunse și dă un punctaj din 100. Testele ascunse au și cazuri-limită: numere foarte mari sau foarte mici, cerința 1 și cerința 2. Un program prea lent este oprit și pierde testul.');
+  }
+  if (p.sol) solutie(into, p);
   if (here) {
     const other = el('a', 'pother', 'Alege altă problemă'); other.href = '#probleme';
     other.addEventListener('click', e => { e.preventDefault(); show(p, false); sec('probleme') });
@@ -806,6 +814,22 @@ function statement(into: HTMLElement, p: Problema, here: boolean) {
   }
   const who = [p.autor && 'Autor: ' + p.autor, p.sursa && 'Sursa: ' + p.sursa].filter(Boolean).join(' · ');
   if (who) into.append(el('p', 'pfoot', who));
+}
+/** An olympiad problem's solution, folded so the student tries first: the explanation, the program and a button that puts it in the editor. */
+function solutie(into: HTMLElement, p: Problema) {
+  const d = el('details', 'psol'), sum = el('summary', '', 'Vezi soluția'), sol = p.sol!;
+  d.append(sum, el('p', 'pwarn', 'Încearcă întâi singur! Soluția te ajută cel mai mult după ce te-ai gândit la problemă.'));
+  prose(d, sol.text);
+  d.append(el('pre', '', sol.code));
+  const b = el('button', 'pbtn', 'Pune soluția în caiet'); b.type = 'button';
+  b.addEventListener('click', () => {
+    const v = 'p' + p.id, mine = store.get('caiet.' + v);
+    if (mine && mine.trim() !== (H + '    \n' + F).trim() && mine !== sol.code && !confirm('Programul tău pentru „' + p.nume + '” va fi înlocuit cu soluția. Continui?')) return;
+    store.set('caiet.' + v, sol.code);
+    if (ex.value === v) { load(v); run() } else start(p);
+    if (MOBILE.matches) tab('cod');
+  });
+  d.append(b); into.append(d);
 }
 /** Shows a problem's statement in the problems section; `open` also brings it up on a phone (instead of the list). */
 function show(p: Problema, open: boolean) {
@@ -841,6 +865,8 @@ function drawBar() {
   if (!on) return;
   $('pName').textContent = p ? p.nume : (ex.selectedOptions[0]?.text || '').replace('Problema: ', '');
   $<HTMLButtonElement>('pCheck').disabled = $<HTMLButtonElement>('pSend').disabled = !p;
+  $('pSend').hidden = !!p?.olimp;
+  $('pCheck').textContent = p?.olimp ? '✓ Verifică pe teste' : '✓ Verifică pe exemple';
   pAnim.checked = store.get('caiet.anim') === 'da';
 }
 /** While a problem is in the editor its statement stays at hand: a column beside the code on a computer
@@ -863,30 +889,41 @@ function check() {
   pRes.innerHTML = '';
   run(); // so the output and the stack match the program being checked
   let rs: Rezultat[];
-  try { rs = verifica(code.value, p) } catch (e) {
+  try { rs = verifica(code.value, p, p.olimp) } catch (e) {
     if (!(e instanceof CppError)) throw e;
     pRes.append(el('li', 'bad', 'Programul are o greșeală la linia ' + e.line + '. Repar-o, apoi verifică din nou.'));
     return;
   }
-  rs.forEach((r, i) => {
-    const name = rs.length > 1 ? 'Exemplul ' + (i + 1) : 'Exemplul', li = el('li', r.ok ? '' : 'bad', (r.ok ? '✔ ' : '✘ ') + name + (r.ok ? ': corect' : ''));
+  const item = (r: Rezultat, name: string) => {
+    const li = el('li', r.ok ? '' : 'bad', (r.ok ? '✔ ' : '✘ ') + name + (r.ok ? ': corect' : ''));
     if (!r.ok) {
+      if (r.ascuns) { const d = el('div', 'cmp'), x = el('div'); x.append(el('small', '', 'Date de intrare'), el('pre', '', r.in)); d.append(x); li.append(d) }
       if (r.err) li.append(el('small', '', (r.err.kind === 'run' ? 'Eroare la rulare, linia ' : 'Linia ') + r.err.line + ': ' + r.err.message));
       const cmp = el('div', 'cmp'), want = el('div'), got = el('div');
       want.append(el('small', '', 'Trebuia să afișeze'), el('pre', '', r.want));
       got.append(el('small', '', 'Programul a afișat'), el('pre', r.out.trim() ? '' : 'q', r.out.trim() ? r.out : '(nimic)'));
       cmp.append(want, got); li.append(cmp);
       const b = el('button', 'pbtn', 'Rulează-l pas cu pas'); b.type = 'button';
-      b.addEventListener('click', () => { inp.value = p.ex[i].in; saveMine(); run(); tab(MOBILE.matches ? 'pasi' : 'cod'); showStep(0) });
+      b.addEventListener('click', () => { inp.value = r.in; saveMine(); run(); tab(MOBILE.matches ? 'pasi' : 'cod'); showStep(0) });
       li.append(b);
     }
     pRes.append(li);
-  });
+  };
+  const nEx = p.ex.length, hidden = rs.slice(nEx), bad = hidden.findIndex(r => !r.ok);
+  rs.slice(0, nEx).forEach((r, i) => item(r, nEx > 1 ? 'Exemplul ' + (i + 1) : 'Exemplul'));
+  if (hidden.length) { // olympiad: the hidden tests are counted and give a score; only the first one that fails is shown
+    const ok = hidden.filter(r => r.ok).length, sc = punctaj(rs);
+    pRes.append(el('li', ok === hidden.length ? '' : 'bad', (ok === hidden.length ? '✔ ' : '✘ ') + 'Teste ascunse: ' + ok + ' din ' + hidden.length + ' corecte'));
+    pRes.append(el('li', sc === 100 ? 'win' : 'scor', 'Punctaj: ' + sc + ' din 100' + (sc === 100 ? ' — bravo, punctaj maxim!' : '')));
+    if (bad >= 0) item(hidden[bad], 'Primul test ascuns greșit: testul ' + (bad + 1));
+  }
   if (rs.every(r => r.ok)) {
     solved.add(p.id); store.set('caiet.rezolvate', [...solved].join(','));
+    list();
+    if (p.olimp) return;
     const li = el('li', 'win', 'Bravo! Toate exemplele sunt corecte. Pe pbinfo.ro problema are și alte teste: ');
     const b = el('button', 'link', 'trimite-o acolo'); b.type = 'button'; b.addEventListener('click', send);
-    li.append(b, '.'); pRes.append(li); list();
+    li.append(b, '.'); pRes.append(li);
   }
 }
 $('pCheck').addEventListener('click', check);
@@ -895,7 +932,7 @@ $('pCheck').addEventListener('click', check);
  * the login stays on pbinfo), so it copies the program, adapted for pbinfo, and opens the problem there to paste it. */
 function send() {
   const p = probOf(ex.value);
-  if (!p) return;
+  if (!p || p.olimp) return;
   pSent.innerHTML = ''; pSent.hidden = false;
   let rs: Rezultat[];
   try { rs = verifica(code.value, p) } catch (e) {
@@ -943,11 +980,11 @@ fit();
 
 pCount.textContent = 'Se încarcă problemele…';
 fetch('probleme/probleme.json').then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<Culegere> }).then(d => {
-  probs = d.probleme;
+  probs = [...d.probleme, ...OLIMPIADA];
   const s = probs.find(p => p.id === +(store.get('caiet.psel') || 0));
   list();
   if (s) show(s, false);
   drawBar();
-}).catch(() => { pCount.textContent = 'Problemele nu s-au putut încărca. Verifică legătura la internet și reîncarcă pagina.' });
+}).catch(() => { list(); pCount.textContent = 'Problemele de pe pbinfo nu s-au putut încărca (verifică legătura la internet și reîncarcă pagina). Cele de olimpiadă sunt aici.' });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* offline mode unavailable */ });

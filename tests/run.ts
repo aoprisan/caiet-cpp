@@ -2,7 +2,10 @@
 import assert from 'node:assert/strict';
 import { compile, CppError } from '../src/interp.js';
 import { explain } from '../src/explain.js';
-import { note, matches, same, verifica, blocuri, pentruPbinfo, type Problema } from '../src/probleme.js';
+import { note, matches, same, verifica, blocuri, pentruPbinfo, ascunse, punctaj, url, CAPITOLE, type Problema } from '../src/probleme.js';
+import { OLIMPIADA } from '../src/olimpiada.js';
+import { BRUT } from './olimpiada.js';
+import { readFileSync } from 'node:fs';
 import { DEMOS, INTREBARI, memorie } from '../src/intro.js';
 import { MASINI, masina } from '../src/masina.js';
 import { schimbare, spune } from '../src/stiva.js';
@@ -434,5 +437,37 @@ t('lectii: every program does what its page says', () => {
     }
   }
   assert.equal(html('`int *p` și **heap** <b>'), '<code>int *p</code> și <b>heap</b> &lt;b&gt;');
+});
+t('olimpiada: problems are complete and their ids are their own', () => {
+  const pb = (JSON.parse(readFileSync('probleme/probleme.json', 'utf8')) as { probleme: Problema[] }).probleme.map(p => p.id);
+  const ids = OLIMPIADA.map(p => p.id);
+  assert.equal(new Set([...ids, ...pb]).size, ids.length + pb.length);
+  for (const p of OLIMPIADA) {
+    assert.ok(p.olimp && p.sol && p.teste && p.teste.length >= 5, p.slug);
+    assert.equal(CAPITOLE[p.sub], 'Olimpiadă, clasa a VII-a');
+    assert.ok(p.cerinta && p.intrare && p.iesire && p.restrictii && p.sol.text, p.slug);
+    assert.ok(!note(p).stop, p.slug);
+    assert.equal(url(p), '');
+    assert.ok(BRUT[p.slug], 'no brute force for ' + p.slug);
+    // both requirements are in the examples and in the hidden tests
+    for (const set of [p.ex.map(e => e.in), p.teste]) assert.deepEqual([...new Set(set.map(i => i.trim()[0]))].sort(), ['1', '2'], p.slug);
+    assert.ok(/[șțăîâ]/.test(p.cerinta) && !/[şţ]/.test(p.cerinta + p.sol.text), p.slug);
+  }
+});
+t('olimpiada: examples and hidden tests agree with brute force, the solution scores 100', () => {
+  for (const p of OLIMPIADA) {
+    for (const e of [...p.ex, ...ascunse(p)]) assert.ok(same(BRUT[p.slug](e.in), e.out), p.slug + ' on ' + JSON.stringify(e.in) + ': ' + e.out + ' vs ' + BRUT[p.slug](e.in));
+    const rs = verifica(p.sol!.code, p, true);
+    assert.equal(rs.length, p.ex.length + p.teste!.length);
+    assert.equal(punctaj(rs), 100, p.slug);
+    assert.ok(rs.slice(p.ex.length).every(r => r.ascuns), p.slug);
+  }
+});
+t('olimpiada: a partial solution gets partial points', () => {
+  const p = OLIMPIADA.find(q => q.slug === 'trepte')!;
+  const rs = verifica(H + 'int c,n,h,p,l=1,m=1;cin>>c>>n>>p;for(int i=2;i<=n;i++){cin>>h;if(h>p)l++;else l=1;if(l>m)m=l;p=h;}cout<<m;' + F, p, true);
+  const s = punctaj(rs);
+  assert.ok(s > 0 && s < 100, String(s));
+  assert.ok(rs.filter(r => r.in.trim()[0] === '1').every(r => r.ok));
 });
 console.log(n + ' tests passed');
