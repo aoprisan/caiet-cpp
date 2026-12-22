@@ -40,6 +40,6 @@ The deployed site is `index.html`, `manifest.webmanifest`, `sw.js`, `css/`, `dis
 
     node tools/probleme.mjs path/to/export.json
 
-The olympiad problems live in `src/olimpiada.ts`: statement, examples, hidden test inputs (`teste`; the expected answers come from running the solution) and the solution (`sol`: explanation and program). They are original training problems in the olympiad's format, not official olympiad statements. `tests/olimpiada.ts` has a brute-force answer for each, written a different way, and the tests check that the examples and hidden tests agree with it and that every solution scores 100.
+The olympiad problems live in `src/olimpiada.ts`: statement, examples, hidden test inputs (`teste`; the expected answers come from running the solution) and the solution (`sol`: explanation and program). They are original training problems in the olympiad's format, not official olympiad statements. `tests/olimpiada.ts` has a brute-force answer for each, written a different way, and the tests check that the examples and hidden tests agree with it and that every solution scores 100. `src/desene.ts` draws each solution step by step (picture, sentence, variables, program lines) on a small input; its answers are tested the same way.
 
 Problems whose examples need decimals, characters or numbers beyond `int` are hidden by default ("Doar cele care merg aici").

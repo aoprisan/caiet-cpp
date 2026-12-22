@@ -4,6 +4,7 @@ import { compile, CppError } from '../src/interp.js';
 import { explain } from '../src/explain.js';
 import { note, matches, same, verifica, blocuri, pentruPbinfo, ascunse, punctaj, url, CAPITOLE, type Problema } from '../src/probleme.js';
 import { OLIMPIADA } from '../src/olimpiada.js';
+import { DESENE, LEGENDA, parti } from '../src/desene.js';
 import { BRUT } from './olimpiada.js';
 import { readFileSync } from 'node:fs';
 import { DEMOS, INTREBARI, memorie } from '../src/intro.js';
@@ -469,5 +470,44 @@ t('olimpiada: a partial solution gets partial points', () => {
   const s = punctaj(rs);
   assert.ok(s > 0 && s < 100, String(s));
   assert.ok(rs.filter(r => r.in.trim()[0] === '1').every(r => r.ok));
+});
+t('desene: every olympiad solution is drawn, for both requirements, with the right answers', () => {
+  assert.deepEqual(Object.keys(DESENE).sort(), OLIMPIADA.map(p => p.slug).sort());
+  for (const p of OLIMPIADA) {
+    const lines = new Set(p.sol!.code.split('\n').map(l => l.trim()));
+    assert.deepEqual([...new Set(DESENE[p.slug].map(d => d.in[0]))], ['1', '2'], p.slug);
+    for (const d of DESENE[p.slug]) {
+      const what = p.slug + ' / ' + d.titlu;
+      assert.ok(same(BRUT[p.slug](d.in), d.out), what + ': ' + d.out + ' vs ' + BRUT[p.slug](d.in));
+      assert.ok(same(compile(p.sol!.code).run(d.in).out, d.out), what);
+      assert.ok(d.pasi.length >= 3 && d.pasi.length <= 15, what + ' has ' + d.pasi.length + ' steps');
+      for (const s of d.pasi) {
+        assert.ok(s.t && s.t.length < 230 && s.d.length, what + ': ' + s.t);
+        assert.ok(!/undefined|NaN|[şţ]/.test(JSON.stringify(s)), what + ': ' + JSON.stringify(s));
+        for (const l of s.cod || []) assert.ok(lines.has(l), what + ': not in the program: ' + l);
+      }
+    }
+  }
+  assert.ok(LEGENDA.acum && LEGENDA.bun && LEGENDA.nu);
+});
+t('desene: the numbers in the pictures', () => {
+  const v = (slug: string, i: number, k: number) => Object.fromEntries(DESENE[slug][i].pasi.at(k)!.v || []);
+  assert.deepEqual(DESENE.trepte[0].pasi.map(p => Object.fromEntries(p.v!).lung), ['1', '2', '3', '1', '2', '3', '4', '1', '2', '2']);
+  assert.deepEqual(v('oglinda', 0, 2), { x: '0', ogl: '121' });
+  assert.equal(v('bogate', 1, -2).s, '28');
+  // the squares put on the chocolate bar cover it exactly
+  const t = DESENE.ciocolata[0].pasi[3].d[0];
+  assert.ok(t.f === 'tabla' && t.p.reduce((s, q) => s + q.l * q.l, 0) === t.w * t.h);
+  const b = DESENE.iepuri[1].pasi.at(-1)!.d[0];
+  assert.ok(b.f === 'banda' && b.p.reduce((s, q) => s + q.v, 0) === 100);
+  assert.equal(v('drumetie', 1, -1).urcare, '380');
+});
+t('desene: the solution text is cut into parts, nothing lost', () => {
+  for (const p of OLIMPIADA) {
+    const q = parti(p.sol!.text);
+    assert.ok(q.some(x => x.fel === 'idee' || x.fel === 'cerinta'), p.slug);
+    for (const w of p.sol!.text.split(/\n\s*\n/)) assert.ok(q.some(x => x.text.includes(w.slice(-30))), p.slug + ': ' + w);
+  }
+  assert.deepEqual(parti('Ideea: unu. Truc: doi.\n\nCapcana: trei.').map(x => [x.fel, x.titlu, x.text]), [['idee', 'Ideea', 'Unu.'], ['truc', 'Trucul', 'Doi.'], ['capcana', 'Capcana', 'Trei.']]);
 });
 console.log(n + ' tests passed');
