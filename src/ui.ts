@@ -8,6 +8,7 @@ import { schimbare, spune, type Schimbare } from './stiva.js';
 import { LECTII, html } from './lectii.js';
 import { CAPITOLE, DIFICULTATI, blocuri, matches, note, pentruPbinfo, punctaj, url, verifica, type Culegere, type Problema, type Rezultat } from './probleme.js';
 import { OLIMPIADA } from './olimpiada.js';
+import { DESENE, LEGENDA, parti, type Celula, type Desen, type Forma, type Stare } from './desene.js';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const code = $<HTMLTextAreaElement>('code'), inp = $<HTMLTextAreaElement>('inp'), gutter = $('gutter'), outEl = $('out');
@@ -815,12 +816,127 @@ function statement(into: HTMLElement, p: Problema, here: boolean) {
   const who = [p.autor && 'Autor: ' + p.autor, p.sursa && 'Sursa: ' + p.sursa].filter(Boolean).join(' · ');
   if (who) into.append(el('p', 'pfoot', who));
 }
+/** Signs for the parts of a solution's text; a requirement shows its number. */
+const SEMN: Record<string, string> = { idee: '💡', truc: '✨', capcana: '⚠' };
+const NS = 'http://www.w3.org/2000/svg';
+function svg(tag: string, at: Record<string, string | number>, text?: string): SVGElement {
+  const e = document.createElementNS(NS, tag);
+  for (const k in at) e.setAttribute(k, String(at[k]));
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+const stare = (s?: Stare) => s ? ' s-' + s : '';
+/** One picture of a solution step (a `Forma` from src/desene.ts). */
+function forma(q: Forma): Element {
+  const box = el('div', 'df ' + q.f);
+  if ('titlu' in q && q.titlu) box.append(el('small', '', q.titlu));
+  const celula = (c: Celula) => { const w = el('span', 'dc' + (/^[+=:→…]$/.test(c.t) && !c.s ? ' op' : stare(c.s))); w.append(el('b', '', c.t)); if (c.sub) w.append(el('small', '', c.sub)); return w };
+  if (q.f === 'rand') { const r = el('div', 'dr'); r.append(...q.c.map(celula)); box.append(r) }
+  else if (q.f === 'bare') {
+    const m = Math.max(...q.v);
+    q.v.forEach((v, i) => { const c = el('span', 'db' + stare(q.s[i])), b = el('i'); b.style.height = Math.max(4, v / m * 110) + 'px'; if (i && q.taie?.includes(i)) c.style.marginLeft = '10px'; c.append(el('b', '', String(v)), b); box.append(c) });
+  } else if (q.f === 'banda') {
+    const r = el('div', 'dl');
+    for (const p of q.p) { const b = el('span', 'ds' + stare(p.s), p.t); b.style.flexGrow = String(p.v); if (p.t.length < 6) b.style.minWidth = p.t.length + 1.5 + 'ch'; r.append(b) }
+    box.append(r);
+  } else if (q.f === 'tabla') {
+    const s = svg('svg', { viewBox: `-1 -1 ${q.w * 28 + 2} ${q.h * 28 + 2}`, style: `max-width:${q.w * 28}px` });
+    s.append(svg('rect', { x: 0, y: 0, width: q.w * 28, height: q.h * 28, class: 'choc' }));
+    for (let x = 1; x < q.w; x++) s.append(svg('path', { d: `M${x * 28} 0V${q.h * 28}`, class: 'lin' }));
+    for (let y = 1; y < q.h; y++) s.append(svg('path', { d: `M0 ${y * 28}H${q.w * 28}`, class: 'lin' }));
+    for (const p of q.p) {
+      s.append(svg('rect', { x: p.x * 28 + 1.5, y: p.y * 28 + 1.5, width: p.l * 28 - 3, height: p.l * 28 - 3, rx: 3, class: 'sq' + stare(p.s) }));
+      if (p.l > 1) s.append(svg('text', { x: (p.x + p.l / 2) * 28, y: (p.y + p.l / 2) * 28 + 5, class: 'sqt' + stare(p.s) }, p.l + '×' + p.l));
+    }
+    box.append(s);
+  } else if (q.f === 'cerc') {
+    // four values: top, right, bottom, left, with arrows clockwise between them
+    const s = svg('svg', { viewBox: '0 0 220 220', style: 'max-width:220px' }), P = [[110, 38], [182, 110], [110, 182], [38, 110]];
+    ['M138 44Q170 54 177 81', 'M176 138Q166 170 139 177', 'M82 176Q50 166 43 139', 'M44 82Q54 50 81 43'].forEach((d, i) => {
+      s.append(svg('path', { d, class: 'arc' }));
+      s.append(svg('path', { d: ['M171 76l6 7 6-7', 'M144 171l-7 6 7 6', 'M49 144l-6-7-6 7', 'M76 49l7-6-7-6'][i], class: 'arc' }));
+    });
+    q.c.forEach((c, i) => s.append(svg('circle', { cx: P[i][0], cy: P[i][1], r: 26, class: 'nod' + stare(c.s) }), svg('text', { x: P[i][0], y: P[i][1] + 1, class: 'nodt' + stare(c.s) }, c.t), svg('text', { x: P[i][0], y: P[i][1] + 17, class: 'nods' + stare(c.s) }, c.sub || '')));
+    box.append(s);
+  } else {
+    const n = q.v.length, lo = Math.min(...q.v), hi = Math.max(...q.v), X = (i: number) => 28 + i * (304 / (n - 1)), Y = (v: number) => 172 - (v - lo) / (hi - lo || 1) * 134;
+    const s = svg('svg', { viewBox: '0 0 360 200', style: 'max-width:460px' }), line = (a: number, b: number) => q.v.slice(a, b + 1).map((v, i) => (i ? 'L' : 'M') + X(a + i) + ' ' + Y(v)).join('');
+    s.append(svg('path', { d: `M8 ${Y(0)}H352`, class: 'zero' }), svg('path', { d: line(0, n - 1), class: 'rest' }), svg('path', { d: line(0, q.pana), class: 'drum' }));
+    if (q.urcare) {
+      const [a, b] = q.urcare, x = X(b), y1 = Y(q.v[a]), y2 = Y(q.v[b]);
+      s.append(svg('path', { d: `M${X(a)} ${y1}H${x}`, class: 'nivel' }), svg('path', { d: `M${x} ${y1}V${y2 + 9}m-5 7l5-7 5 7`, class: 'urc' }),
+        svg('text', { x: x + (x < 290 ? 9 : -9), y: (y1 + y2) / 2 + 5, class: 'urct' + (x < 290 ? ' dr0' : '') }, '+' + (q.v[b] - q.v[a])));
+    }
+    q.v.forEach((v, i) => {
+      if (i > q.pana) return;
+      s.append(svg('circle', { cx: X(i), cy: Y(v), r: q.s[i] ? 8 : 4, class: 'pct' + stare(q.s[i]) }), svg('text', { x: X(i), y: Y(v) + (Y(v) > 150 ? 24 : -13), class: 'pctt' + stare(q.s[i]) }, String(v).replace('-', '−')));
+    });
+    box.append(s);
+  }
+  return box;
+}
+/** Every meaning used in a drawing, for its legend. */
+function stari(d: Desen): Stare[] {
+  const has = new Set<Stare>();
+  for (const p of d.pasi) for (const q of p.d) {
+    if (q.f === 'bare') q.s.forEach(s => has.add(s));
+    else if (q.f === 'traseu') Object.values(q.s).forEach(s => has.add(s));
+    else (q.f === 'rand' || q.f === 'cerc' ? q.c : q.p).forEach(c => has.add(c.s || ''));
+  }
+  return (Object.keys(LEGENDA) as Stare[]).filter(s => has.has(s));
+}
+/** The solution's drawings: one button per drawing, then step by step with ◀ ▶: a sentence, the picture, the variables and the program lines. */
+function desene(into: HTMLElement, ds: Desen[]) {
+  const box = el('div', 'des'), which = el('div', 'dtabs'), bar = el('div', 'dbar'), prev = el('button', 'pbtn', '◀ Înapoi'), next = el('button', 'run'), pos = el('span', 'dpos');
+  const datele = el('p', 'dinp'), say = el('p', 'dsay'), pic = el('div', 'dpic'), vs = el('div', 'dvars'), cod = el('div', 'dcod'), leg = el('div', 'dleg');
+  prev.type = next.type = 'button'; say.setAttribute('aria-live', 'polite');
+  let d = ds[0], k = 0;
+  const tabs = ds.map((x, i) => {
+    const b = el('button', '', (x.in[0] === '1' ? '①' : '②') + ' ' + x.titlu); b.type = 'button';
+    b.setAttribute('aria-label', 'Cerința ' + x.in[0] + ': ' + x.titlu);
+    b.addEventListener('click', () => { d = x; k = 0; open(i) });
+    return b;
+  });
+  function open(i: number) {
+    tabs.forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
+    datele.replaceChildren('Intrare: ', el('code', '', d.in.replace(/\n/g, ' ⏎ ')), ' · Răspuns: ', el('code', '', d.out));
+    leg.replaceChildren(...stari(d).map(s => { const w = el('span'); w.append(el('i', 'dc' + stare(s)), LEGENDA[s]!); return w }));
+    draw();
+  }
+  function draw() {
+    const p = d.pasi[k], old = new Map(k ? d.pasi[k - 1].v : []), last = k === d.pasi.length - 1;
+    prev.disabled = k === 0; next.textContent = last ? '↺ Din nou' : 'Înainte ▶';
+    pos.textContent = 'Pasul ' + (k + 1) + ' din ' + d.pasi.length;
+    bar.style.setProperty('--p', (k + 1) / d.pasi.length * 100 + '%');
+    say.innerHTML = html(p.t); say.classList.toggle('gata', last);
+    pic.replaceChildren(...p.d.map(forma));
+    vs.replaceChildren(...(p.v || []).map(([n, v]) => { const c = el('span', 'dv' + (old.has(n) && old.get(n) !== v ? ' nou' : '')); c.append(el('small', '', n), el('b', '', v)); return c }));
+    cod.hidden = !p.cod;
+    const pre = el('pre'); pre.innerHTML = paint((p.cod || []).join('\n'));
+    cod.replaceChildren(el('small', '', 'În program'), pre);
+  }
+  prev.addEventListener('click', () => { k--; draw(); if (!k) next.focus() });
+  next.addEventListener('click', () => { k = k === d.pasi.length - 1 ? 0 : k + 1; draw() });
+  which.append(...tabs); bar.append(prev, pos, next);
+  box.append(which, datele, bar, say, pic, vs, cod, leg);
+  into.append(box);
+  open(0);
+}
 /** An olympiad problem's solution, folded so the student tries first: the explanation, the program and a button that puts it in the editor. */
 function solutie(into: HTMLElement, p: Problema) {
   const d = el('details', 'psol'), sum = el('summary', '', 'Vezi soluția'), sol = p.sol!;
   d.append(sum, el('p', 'pwarn', 'Încearcă întâi singur! Soluția te ajută cel mai mult după ce te-ai gândit la problemă.'));
-  prose(d, sol.text);
-  d.append(el('pre', '', sol.code));
+  const ds = DESENE[p.slug];
+  if (ds) { d.append(el('h4', '', 'Pas cu pas, în desene')); desene(d, ds) }
+  d.append(el('h4', '', 'Pe scurt'));
+  for (const q of parti(sol.text)) {
+    const box = el('div', 'pp ' + q.fel);
+    if (q.titlu) { const h = el('b', 'pph'), i = el('i', '', SEMN[q.fel] || q.titlu.slice(-1)); i.setAttribute('aria-hidden', 'true'); h.append(i, q.titlu); box.append(h) }
+    prose(box, q.text); d.append(box);
+  }
+  const pre = el('pre');
+  pre.innerHTML = paint(sol.code);
+  d.append(el('h4', '', 'Programul'), pre);
   const b = el('button', 'pbtn', 'Pune soluția în caiet'); b.type = 'button';
   b.addEventListener('click', () => {
     const v = 'p' + p.id, mine = store.get('caiet.' + v);
